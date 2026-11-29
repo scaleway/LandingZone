@@ -17,7 +17,7 @@ PNG export: `docs/Scaleway LDZ Toolkit HLD.drawio.png`.
 
 Everything centers on one component: the **hub network**.
 
-- **One inspection point**: all traffic between spokes, and all traffic leaving the zone, crosses the HA firewall pair. Write policy once, enforce everywhere.
+- **One inspection point**: all traffic leaving the zone (spoke egress) crosses the HA firewall pair. Spoke-to-spoke east-west rides the hub-direct routes by design. Egress policy is written and enforced at that single point.
 - **One egress path**: NAT egress through the firewall VIP and the egress public gateway. No per-spoke Internet access.
 - **Central connectivity**: the Site-to-Site VPN terminates at the hub. Every spoke reaches the remote site over one tunnel. No per-spoke VPNs.
 - **Isolated spokes**: workloads live in their own VPCs, reachable only through your policies. Add a spoke with one YAML entry.
@@ -125,6 +125,7 @@ See [`docs/orchestration.md`](docs/orchestration.md#teardown-order) for the full
 
 ## Reference
 
+- [Scaleway Landing Zone](https://www.scaleway.com/en/scaleway-landing-zone/): the official platform description, mandatory vs optional services, and the scale of landing zone that fits your needs
 - [Scaleway Terraform provider documentation](https://registry.terraform.io/providers/scaleway/scaleway/latest/docs)
 
 ## License
