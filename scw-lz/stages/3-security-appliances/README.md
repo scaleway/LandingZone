@@ -240,24 +240,19 @@ public-IP reply policy routes first (recovers blackholed public IPs).
 
 ### Forced CARP failover drill
 
-`--failover-drill` runs the full battery, then forces a real failover on the
-pair (section 11 of the script, opt-in because it mutates live state):
+`--failover-drill` runs the battery, then forces a real failover (section 11,
+opt-in because it mutates live state):
 
-1. Baseline: fw-active MASTER / fw-passive BACKUP on vhids 10 + 11.
-2. `scw instance server reboot` of fw-active (cut at T+0), poll the standby
-   until it takes MASTER on both vhids (the cut window).
-3. Data-plane re-probe on the new MASTER: spoke-1/2 + hub-test egress,
-   east-west in both directions.
-4. Automatic preempt-back (advskew 0 < 100): fw-active returns to MASTER,
-   roles restore, data plane re-probed again.
-5. Report: cut / restore windows plus the background loss probe
-   (spoke-1 group 1.1.1.1 over 120 s).
+1. Baseline roles: fw-active MASTER / fw-passive BACKUP (vhids 10 + 11).
+2. Reboot fw-active, wait for the standby to take MASTER (the cut window).
+3. Re-check egress (spoke-1/2, hub-test) and east-west on the new MASTER.
+4. Preempt-back: fw-active is MASTER again; roles and data plane re-checked.
+5. Report: cut / restore / loss.
 
-Run it with `ENV=dev ./test-firewalls.sh --failover-drill` (or
-`make fw-test ENV=dev ARGS="--failover-drill"`). The drill aborts unless
-sections 1-10 all pass first. Measured on the dev pair: cut 14-17 s,
-restore 39-44 s, probe loss 18-21% inside the cut+restore window, no double
-MASTER in any run.
+Run: `ENV=dev ./test-firewalls.sh --failover-drill` (or
+`make fw-test ENV=dev ARGS="--failover-drill"`). Aborts unless sections 1-10
+pass first. Measured on dev: cut 14-17 s, restore 39-44 s, ~18-21% loss in
+the cut window, no double MASTER.
 
 ### Test-instance public-reply policy route
 
