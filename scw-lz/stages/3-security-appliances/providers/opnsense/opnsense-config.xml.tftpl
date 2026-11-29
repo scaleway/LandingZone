@@ -311,12 +311,12 @@
       <mode>hybrid</mode>
       <rule>
         <source>
-          <network>10.0.0.0/8</network>
+          <network>internal_nets</network>
         </source>
         <destination>
           <any>1</any>
         </destination>
-      <descr>[NAT] SRC=RFC1918 DST=INTERNET ACT=SNAT TARGET=EGRESS_VIP</descr>
+      <descr>[NAT] SRC=internal_nets DST=INTERNET ACT=SNAT TARGET=EGRESS_VIP</descr>
         <category/>
         <interface>opt2</interface>
         <tag/>
