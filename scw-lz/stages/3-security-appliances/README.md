@@ -92,6 +92,12 @@ sequenceDiagram
   door IP.
 - **Gateway monitors on** (dpinger pings the PGW LAN IP); only the
   LAN_PLATFORM reference is monitor-disabled. **No `WAN_DHCP`** ever appears.
+- **DHCP option-121 propagation**: VPC routes reach DHCP clients (test
+  instances, Kapsule pools) via option 121, renewed hourly on Scaleway. A
+  routing change takes up to 1 h to reach existing nodes. Firewall interfaces
+  use static configuration instead, and the golden-image `99-metadata` hook
+  only runs `dhclient` when vtnet1 has no address (issue #12), so option-121
+  cannot clobber the static routes at boot.
 
 ### IP plan (fixed, deterministic)
 
