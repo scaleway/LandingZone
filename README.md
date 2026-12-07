@@ -52,6 +52,12 @@ Everything centers on one component: the **hub network**.
 - The **Scaleway CLI** (`scw`, `brew install scaleway-cli`): IAM cleanup (`delete_iam.sh`, `delete_vpn_secrets.sh`) and stage-3 firewall reboot
 - The **AWS CLI** (`aws`, `brew install awscli`): S3 API calls for Object Storage (`delete_s3.sh`)
 - `make` and a POSIX shell (macOS or Linux)
+- **Before `make apply STAGE=3`**: fill in your operator/office CIDRs under
+  `management_cidrs` in the gitignored `scw-lz/envs/<env>/data/
+  security-appliances-<env>-demo.yaml` (copy it from the committed template,
+  which ships TEST-NET placeholders only). The stage-3 battery
+  (`make fw-test`) reaches the firewall door from those CIDRs and fails if
+  they are left as placeholders.
 
 ### 2. Prepare the owner key (once, before the first bootstrap)
 
@@ -99,7 +105,10 @@ make plan STAGE=3              # or: ./scripts/apply.sh --stage 3 --plan
 ```bash
 ./scripts/validate.sh         # repo quality gate (fmt, validate, lint, hygiene)
 make test                     # offline regression suite (no cloud, no credentials)
+make fw-test                  # stage-3 live battery against the real firewall pair
 ```
+> `make fw-test` needs the management CIDRs above to be filled in and
+> `scw-lz/envs/<env>/test-firewalls.env` present (regenerate with `make fw-test-env`).
 
 ### 6. Tear down (use with care)
 
