@@ -20,8 +20,7 @@ environment     = "dev" # env name: dev | prod
 
 # Project names get this prefix: <project_prefix>-<env> and
 # <project_prefix>-<env>-infra-ops. Default 'lz' keeps lz-dev / lz-dev-infra-ops;
-# set your own (e.g. company acronym) before the FIRST bootstrap, changing it
-# later would recreate the projects.
+# set your own (e.g. company acronym) before the FIRST bootstrap, changing it later would recreate the projects.
 project_prefix = "lz"
 
 # REQUIRED: unique per-user prefix for all bootstrap-named buckets (state,

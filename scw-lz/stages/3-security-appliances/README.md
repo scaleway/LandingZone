@@ -92,6 +92,12 @@ sequenceDiagram
   door IP.
 - **Gateway monitors on** (dpinger pings the PGW LAN IP); only the
   LAN_PLATFORM reference is monitor-disabled. **No `WAN_DHCP`** ever appears.
+- **DHCP option-121 propagation**: VPC routes reach DHCP clients (test
+  instances, Kapsule pools) via option 121, renewed hourly on Scaleway. A
+  routing change takes up to 1 h to reach existing nodes. Firewall interfaces
+  use static configuration instead, and the golden-image `99-metadata` hook
+  only runs `dhclient` when vtnet1 has no address (issue #12), so option-121
+  cannot clobber the static routes at boot.
 
 ### IP plan (fixed, deterministic)
 
@@ -231,6 +237,22 @@ terraform plan                      # expect: No changes
 only when all pass; parameters env-overridable (`SKIP_SCW=1` platform,
 `RUN_TF=1` plan-drift). `ENV=<env> ... --ensure` re-applies the spoke
 public-IP reply policy routes first (recovers blackholed public IPs).
+
+### Forced CARP failover drill
+
+`--failover-drill` runs the battery, then forces a real failover (section 11,
+opt-in because it mutates live state):
+
+1. Baseline roles: fw-active MASTER / fw-passive BACKUP (vhids 10 + 11).
+2. Reboot fw-active, wait for the standby to take MASTER (the cut window).
+3. Re-check egress (spoke-1/2, hub-test) and east-west on the new MASTER.
+4. Preempt-back: fw-active is MASTER again; roles and data plane re-checked.
+5. Report: cut / restore / loss.
+
+Run: `ENV=dev ./test-firewalls.sh --failover-drill` (or
+`make fw-test ENV=dev ARGS="--failover-drill"`). Aborts unless sections 1-10
+pass first. Measured on dev: cut 14-17 s, restore 39-44 s, ~18-21% loss in
+the cut window, no double MASTER.
 
 ### Test-instance public-reply policy route
 

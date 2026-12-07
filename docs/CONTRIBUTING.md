@@ -105,6 +105,21 @@ Never commit, in any file:
 When in doubt, `git status --short` must show no `keys-*`, `.creds/`,
 `*-demo.*` or `*.tfvars` with real values before you open the PR.
 
+### Never push directly to main
+
+`main` only receives merges through pull requests, merged by a human. Direct
+pushes to `main` are forbidden. Workflow for every change:
+
+1. Branch from the latest `main` with a `type/` prefix (see "Quick workflow").
+2. Commit locally, then `git push` the branch.
+3. Open a PR against `main` with the change and any verification evidence in
+   the body.
+4. Stop there. The PR stays open until a human reviews and merges it.
+
+Never merge your own PR, never force-merge, and never temporarily disable the
+`main` branch protection (required review + enforce admins) to get a merge
+through. If a merge is blocked by review rules, ask a human reviewer.
+
 ## Testing and staging guidance
 
 - `make test` (offline) and `./scripts/validate.sh` run without credentials -

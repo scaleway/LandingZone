@@ -17,7 +17,7 @@ PNG export: `docs/Scaleway LDZ Toolkit HLD.drawio.png`.
 
 Everything centers on one component: the **hub network**.
 
-- **One inspection point**: all traffic between spokes, and all traffic leaving the zone, crosses the HA firewall pair. Write policy once, enforce everywhere.
+- **One inspection point**: all traffic leaving the zone (spoke egress) crosses the HA firewall pair. Spoke-to-spoke east-west rides the hub-direct routes by design. Egress policy is written and enforced at that single point.
 - **One egress path**: NAT egress through the firewall VIP and the egress public gateway. No per-spoke Internet access.
 - **Central connectivity**: the Site-to-Site VPN terminates at the hub. Every spoke reaches the remote site over one tunnel. No per-spoke VPNs.
 - **Isolated spokes**: workloads live in their own VPCs, reachable only through your policies. Add a spoke with one YAML entry.
@@ -52,6 +52,12 @@ Everything centers on one component: the **hub network**.
 - The **Scaleway CLI** (`scw`, `brew install scaleway-cli`): IAM cleanup (`delete_iam.sh`, `delete_vpn_secrets.sh`) and stage-3 firewall reboot
 - The **AWS CLI** (`aws`, `brew install awscli`): S3 API calls for Object Storage (`delete_s3.sh`)
 - `make` and a POSIX shell (macOS or Linux)
+- **Before `make apply STAGE=3`**: fill in your operator/office CIDRs under
+  `management_cidrs` in the gitignored `scw-lz/envs/<env>/data/
+  security-appliances-<env>-demo.yaml` (copy it from the committed template,
+  which ships TEST-NET placeholders only). The stage-3 battery
+  (`make fw-test`) reaches the firewall door from those CIDRs and fails if
+  they are left as placeholders.
 
 ### 2. Prepare the owner key (once, before the first bootstrap)
 
@@ -99,7 +105,10 @@ make plan STAGE=3              # or: ./scripts/apply.sh --stage 3 --plan
 ```bash
 ./scripts/validate.sh         # repo quality gate (fmt, validate, lint, hygiene)
 make test                     # offline regression suite (no cloud, no credentials)
+make fw-test                  # stage-3 live battery against the real firewall pair
 ```
+> `make fw-test` needs the management CIDRs above to be filled in and
+> `scw-lz/envs/<env>/test-firewalls.env` present (regenerate with `make fw-test-env`).
 
 ### 6. Tear down (use with care)
 
@@ -125,6 +134,7 @@ See [`docs/orchestration.md`](docs/orchestration.md#teardown-order) for the full
 
 ## Reference
 
+- [Scaleway Landing Zone](https://www.scaleway.com/en/scaleway-landing-zone/): the official platform description, mandatory vs optional services, and the scale of landing zone that fits your needs
 - [Scaleway Terraform provider documentation](https://registry.terraform.io/providers/scaleway/scaleway/latest/docs)
 
 ## License

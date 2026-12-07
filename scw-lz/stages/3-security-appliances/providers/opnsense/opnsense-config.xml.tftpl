@@ -523,7 +523,9 @@
     <!-- Asymmetric east-west policy (Spoke A <-> Spoke B)                 -->
     <!--   Spoke A -> Spoke B : ALLOWED  (unidirectional access)           -->
     <!--   Spoke B -> Spoke A : BLOCKED  (asymmetric enforcement demo)     -->
-    <!-- Both flows transit via the Hub FW (ingress rules enforce this).   -->
+    <!-- Note: in the default data plane spoke-to-spoke east-west rides the -->
+    <!-- hub-direct routes (stage 2) and never hits these rules; they only  -->
+    <!-- apply when spoke traffic is explicitly steered through this FW.    -->
     <!-- Asymmetric east-west policy. -->
     <rule uuid="f2000000-0000-0000-0000-000000000001">
       <type>pass</type>
