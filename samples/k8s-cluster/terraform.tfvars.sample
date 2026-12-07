@@ -1,0 +1,62 @@
+# samples/k8s-cluster - terraform.tfvars.sample
+# Copy to terraform.tfvars (gitignored), fill in what's needed, then run from
+# the repo root:  make sample-kapsule          (or cd here and run terraform).
+# Deploys a kapsule-cluster (full isolation) Kapsule cluster inside an existing spoke
+# VPC. Pattern reference: docs/kapsule-cluster.md.
+#
+# Variable set is aligned 1:1 with terraform.tfvars (same keys, same order) -
+# only the values differ. Placeholders below; no real values needed here.
+
+# organization_id / project_id are INJECTED by `make sample-kapsule` from
+# .creds/lz-<env>.env (the bootstrap rewrites it every run). For manual runs
+# pass them via -var, so no real values belong in tfvars.
+# organization_id = ""   # e.g. -var organization_id=<org-id>
+# project_id      = ""   # e.g. -var project_id=<project-id>
+
+region = "fr-par"
+zone   = "fr-par-1"
+
+name_prefix  = "k8s-kapsule-cluster"
+environment  = "dev"
+cluster_name = null # defaults to <lz_name_prefix>-<name_prefix>
+pool_name    = "kapsule-cluster"
+
+# The existing spoke VPC (created by stage 2) to place the kapsule-cluster Private
+# Network in. Looked up as <lz_name_prefix>-vpc-<spoke_vpc_name> (e.g. lz-dev-vpc-spoke-1).
+spoke_vpc_name = "spoke-2"
+# spoke_vpc_id = null   # pin a VPC ID to skip the name lookup
+
+# Hub wiring: the hub VPC is found as <lz_name_prefix>-vpc-hub and the
+# hub-side peering connector as <lz_name_prefix>-peering-hub-to-spoke-<N>.
+# The sample then creates the return route (kapsule_cluster_pn_cidr back to
+# the spoke through that connector), which the nodes' egress needs on the hub
+# path. Disable with hub_return_route = false to skip the hub wiring (the pool
+# still deploys, but egress through the firewall will not work end to end).
+hub_return_route = true
+# hub_vpc_id                = null   # pin a hub VPC ID to skip the name lookup
+# hub_to_spoke_connector_id = null   # pin the connector ID to skip the lookup
+# hub_to_spoke_connector_name = null # override the derived connector name
+
+# The kapsule-cluster Private Network CIDR. Must not collide with any existing
+# private network of the spoke or hub (spoke-1 is 10.20.0.0/24, hub is
+# 10.10.0.0/24). Kapsule requires a subnet of /22 or larger (a /24 is rejected).
+kapsule_cluster_pn_cidr = "10.21.0.0/22"
+
+# Gateway type for the kapsule-cluster pool's egress (platform requirement).
+gateway_type = "VPC-GW-S"
+
+# Cluster + pool
+# k8s_version: use a CONCRETE version (e.g. "1.37.2"), NOT "latest" - the
+# packed k8s-kapsule module reads it via data.scaleway_k8s_version and
+# "latest" is only expanded during apply
+k8s_version      = "1.37.2"
+cni              = "cilium"
+node_type        = "BASIC3-X2C-4G" # 2 vCPU / 2 GB minimal test node
+root_volume_type = "sbs_5k"        # sbs_5k / sbs_15k for block-only families (BASIC3 rejects l_ssd)
+size             = 1
+autoscaling      = false
+autohealing      = true
+
+# false = egress via the central firewall (kapsule-cluster).
+# true  = the gateway advertises a default route (direct egress).
+pgw_push_default_route = false
