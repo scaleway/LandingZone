@@ -485,8 +485,8 @@ module "firewall_ha" {
 
   # Per-node extra user-data (cloud-init etc.), merged beside the XML without
   # re-rendering it - changing these never reboots the HA pair.
-  extra_user_data_passive = var.extra_user_data_passive
-  extra_user_data_active  = var.extra_user_data_active
+  extra_user_data_passive = local.extra_user_data_passive
+  extra_user_data_active  = local.extra_user_data_active
 
   admin_pubkey = local.fw_admin_ssh_key
 
@@ -504,8 +504,25 @@ module "firewall_ha" {
 # reboot (the user_data merge itself never re-renders the XML).
 # ---------------------------------------------------------------------------
 locals {
-  extra_ci_passive = try(var.extra_user_data_passive["cloud-init"], "")
-  extra_ci_active  = try(var.extra_user_data_active["cloud-init"], "")
+  # Optional "cloud-init" payload file, referenced from the stage YAML
+  # (extra_user_data_cloud_init_path). Terraform tfvars cannot call file(), so
+  # the path lives in the YAML and the content is loaded here (a .tf file may
+  # call functions). This merges a "cloud-init" key beside any extra_user_data
+  # tfvars; leave the YAML value empty for none.
+  extra_user_data_cloud_init_path = try(local.factory.extra_user_data_cloud_init_path, "")
+
+  extra_user_data_passive = local.extra_user_data_cloud_init_path != "" ? merge(
+    var.extra_user_data_passive,
+    { "cloud-init" = file(local.extra_user_data_cloud_init_path) },
+  ) : var.extra_user_data_passive
+
+  extra_user_data_active = local.extra_user_data_cloud_init_path != "" ? merge(
+    var.extra_user_data_active,
+    { "cloud-init" = file(local.extra_user_data_cloud_init_path) },
+  ) : var.extra_user_data_active
+
+  extra_ci_passive = try(local.extra_user_data_passive["cloud-init"], "")
+  extra_ci_active  = try(local.extra_user_data_active["cloud-init"], "")
 }
 
 resource "null_resource" "fw_extra_apply_passive" {
