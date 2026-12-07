@@ -67,13 +67,15 @@ ipam:
 fw_instance_type: POP2-2C-8G
 
 # Source CIDRs allowed to manage the OPNsense WebUI + SSH through the hub
-# door. Replace the example addresses with your own operator IPs.
-
+# door. The committed template keeps TEST-NET placeholders ONLY - you MUST
+# replace them with your own operator/office CIDRs in the gitignored
+# <env>-demo.yaml (copy this file over first). Without at least one of your
+# real egress CIDRs here, `make fw-test` cannot reach the door and the
+# stage-3 battery fails on the management checks.
+#
 # NEVER use 0.0.0.0/0 here: it renders a /0 reply route via the hub PGW that
-# collides with the system default route (egress PGW). The two /0s fight and
-# the kernel default gets pinned to the hub, FW-own egress then rides the
-# hub public IP instead of the egress masquerade. 
-# Pin concrete CIDRsc(operator /32 or office range): the reply route stays per-CIDR via the hub
+# collides with the system default route (egress PGW). Pin concrete CIDRs
+# (operator /32 or office range): the reply route stays per-CIDR via the hub
 # and the system default stays on egress.
 management_cidrs:
   - 198.51.100.10/32
@@ -119,7 +121,6 @@ enable_egress_carp_vip: true         # egress 10.4.0.10 VIP as SNAT source
 enable_smtp:
   egress: false
   hub: false
-create_firewall_mgmt_sg: true        # dedicated management security group
 create_firewall_mgmt_sg: true        # dedicated management security group
 create_default_routes: false         # Stage 3 wires its own routes (spokes -> hub)
 
@@ -207,6 +208,11 @@ firewall_image_2:
   enable_upload: false
   force_download: false
   force_upload: false
+
+# Extra "cloud-init" user-data delivered to BOTH firewall nodes (optional).
+# Path is relative to the stage-3 working dir (../../../ reaches the repo-root
+# samples/). Leave empty for none.
+extra_user_data_cloud_init_path: ""
 
 # ---------------------------------------------------------------------------
 # Test instances - lightweight VMs in hub/spoke VPCs validating peering and
