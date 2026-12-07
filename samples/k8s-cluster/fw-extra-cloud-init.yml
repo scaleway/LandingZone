@@ -1,59 +1,28 @@
 #cloud-config
 # ---------------------------------------------------------------------------
-# Extra firewall user-data for the kapsule-cluster (isolated) Kapsule pool sample.
+# Extra firewall user-data for the kapsule-cluster (isolated) pool sample.
+# Wires the kapsule-cluster CIDR into the central OPNsense pair:
+#   * egress pass rule       ([EGRESS] sample-kapsule SRC=<cidr> => INTERNET)
+#   * return-path static route (<cidr> via HUB_PGW_ACTIVE)
+# Entries use the "sample-kapsule" marker with deterministic uuid5 UUIDs, so
+# re-applies are idempotent. runcmd inserts, reloads pf, installs the route.
 #
-# Purpose: a kapsule-cluster pool has no public IPs, so its nodes egress through the
-# same hub-and-spoke plane as every other spoke workload. When a spoke also
-# carries a default-route to the hub (stage-3 custom 0.0.0.0/0 route), the
-# nodes' DHCP receives BOTH that route and the directly-attached public
-# gateway default; Ubuntu keeps the first advertisement received, so a node
-# may pick either path. Both paths must therefore work for the kapsule-cluster CIDR.
-#
-# This payload wires the kapsule-cluster CIDR into the central OPNsense firewall:
-#   * an egress pass rule   ([EGRESS] sample-kapsule SRC=kapsule_cluster_cidr => INTERNET)
-#   * a return-path static route (kapsule_cluster_cidr via HUB_PGW_ACTIVE)
-# Entries are tagged with the marker "sample-kapsule" (descr prefix) and
-# deterministic UUIDs derived from that name (uuid5), so re-applies match the
-# same entries. The payload is idempotent and only edits /conf/config.xml
-# when the entries are missing.
-#
-# The runcmd below makes BOTH sides effective in the same pass:
-#   * python3 fw-add-kapsule-cluster-egress.py    inserts the rule + route into config.xml
-#   * configctl filter reload             activates the pass rule in pf
-#   * /usr/local/etc/rc.routing_configure installs the static route in the kernel
-# rc.routing_configure is the exact script behind the configd 'routes.configure'
-# action. It is invoked directly because the plain configctl form is rejected on
-# this build ("Action not allowed or missing") and the detached form (configctl
-# -d, which the configd cron uses) turned out unreliable on the backup node. The
-# stage-3 route-wash watchdog (configd cron, every 2 min) then keeps re-installing
-# the route idempotently on the master, because OPNsense can drop a static route
-# when the LAN DHCP option-121 renewal or a CARP transition re-runs routing (the
-# same root cause the watchdog comment in the stage-3 config template documents).
-#
-# Delivery: stage-3 "extra user-data" channel, mechanism in
-# docs/firewall-extra-userdata.md. Set extra_user_data_cloud_init_path in the
-# stage design YAML; a stage-3 apply loads this file into BOTH nodes and the
-# null_resources push it through the hub door (8023/8022), no reboot.
-# Keep the kapsule_cluster_cidr in the script below in sync with kapsule_cluster_pn_cidr in
-# terraform.tfvars. Companion requirement: the hub VPC needs a return route
-# <kapsule_cluster_cidr> through its peering connector to this spoke (this sample
-# creates it), or replies from the firewall cannot return.
+# Keep KAPSULE_CLUSTER_CIDR in sync with kapsule_cluster_pn_cidr in
+# terraform.tfvars; the hub VPC needs the sample's return route or replies
+# cannot come back. Delivery: docs/firewall-extra-userdata.md - set
+# extra_user_data_cloud_init_path in the stage YAML, re-apply stage 3.
 # ---------------------------------------------------------------------------
 write_files:
   - path: /usr/local/sbin/fw-add-kapsule-cluster-egress.py
     permissions: '0755'
     content: |
       #!/usr/bin/env python3
-      """Insert the kapsule-cluster Kapsule pool egress entries into OPNsense.
+      """Insert the kapsule-cluster pool egress entries into OPNsense.
 
-      Adds, when missing:
-        * a floating "pass" filter rule [EGRESS] sample-kapsule SRC=10.21.0.0/22
-          => internet via EGRESS_GROUP (the spoke egress gateway group).
-        * a static route 10.21.0.0/22 via HUB_PGW_ACTIVE (return path).
-
-      Idempotent: entries are identified by UUIDs derived from the marker
-      name "sample-kapsule" (uuid5), and the file is only rewritten when an
-      entry is actually added or a legacy marker is removed.
+      Adds, when missing: the floating egress pass rule (via EGRESS_GROUP)
+      and the return-path static route via HUB_PGW_ACTIVE. Idempotent:
+      entries are matched by deterministic uuid5 UUIDs derived from the
+      "sample-kapsule" marker.
       """
       import os
       import re
@@ -67,9 +36,8 @@ write_files:
       RULE_UUID = "812ae073-47f3-5f14-b0ce-76df31495d3f"   # uuid5("sample-kapsule-egress-rule")
       ROUTE_UUID = "e2e2a6d8-07d9-5f39-aaef-29435e984c5a"  # uuid5("sample-kapsule-egress-route")
 
-      # Marker UUIDs of earlier payload versions (pre sample-kapsule naming).
-      # On firewalls that already received an older payload, these entries are
-      # removed below so the renamed ones do not duplicate.
+      # UUIDs of pre-sample-kapsule payload versions, removed to avoid
+      # duplicated entries after a rename.
       RULE_LEGACY = "8c080001-0000-4000-8000-0000c0ffee01"
       ROUTE_LEGACY = "b2c3d4e5-0000-4000-8000-0000c0ffee02"
       KAPSULE_CLUSTER_CIDR = "10.21.0.0/22"
@@ -109,8 +77,7 @@ write_files:
 
       changed = False
 
-      # Remove entries from earlier payload versions (same purpose, old
-      # marker UUIDs) so a re-apply migrates instead of duplicating.
+      # Remove pre-rename entries so re-applies migrate instead of duplicating.
       for legacy in (RULE_LEGACY, ROUTE_LEGACY):
           pattern = re.compile(r'\s*<(\w+) uuid="%s">.*?</\1>' % legacy, re.S)
           xml, subs = pattern.subn("", xml)
