@@ -95,3 +95,6 @@ scw-lz/envs/*/test-firewalls.env
 # stage-3 upload-wait gate auto-pushes it into the image bucket when present,
 # and falls back to the manual "UPLOAD REQUIRED" path when absent.
 scw-lz/stages/3-security-appliances/providers/**/*.qcow2
+
+# Local Archify diagram workbench (generated HTML/SVG/candidates, local only)
+.archify/
